@@ -1,5 +1,441 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Palette, Wand2, Eraser, Download, Trash2, Undo, Redo } from 'lucide-react';
+
+// Color generator utility (Coolors-inspired)
+const generateColorScheme = () => {
+  const schemes = [
+    ['#264653', '#2a9d8f', '#e9c46a', '#f4a261', '#e76f51'],
+    ['#03045e', '#023e8a', '#0077b6', '#0096c7', '#00b4d8'],
+    ['#ffbe0b', '#fb5607', '#ff006e', '#8338ec', '#3a86ff'],
+    ['#d9ed92', '#b5e48c', '#99d98c', '#76c893', '#52b69a'],
+    ['#590d22', '#800f2f', '#a4133c', '#c9184a', '#ff4d6d'],
+    ['#f72585', '#b5179e', '#7209b7', '#560bad', '#480ca8'],
+    ['#012a4a', '#013a63', '#01497c', '#014f86', '#2a6f97'],
+    ['#7400b8', '#6930c3', '#5e60ce', '#5390d9', '#4ea8de']
+  ];
+  return schemes[Math.floor(Math.random() * schemes.length)];
+};
+
+// Canvas component
+const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTrigger, redoTrigger, aiOutline }) => {
+  const canvasRef = useRef(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [historyStep, setHistoryStep] = useState(-1);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    
+    canvas.width = 800;
+    canvas.height = 600;
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    saveToHistory();
+  }, []);
+
+  useEffect(() => {
+    if (aiOutline) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        saveToHistory();
+      };
+      img.src = aiOutline;
+    }
+  }, [aiOutline]);
+
+  const saveToHistory = () => {
+    const canvas = canvasRef.current;
+    const newHistory = history.slice(0, historyStep + 1);
+    newHistory.push(canvas.toDataURL());
+    setHistory(newHistory);
+    setHistoryStep(newHistory.length - 1);
+    onHistoryChange(newHistory.length > 1, false);
+  };
+
+  useEffect(() => {
+    if (clearTrigger > 0) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      saveToHistory();
+    }
+  }, [clearTrigger]);
+
+  useEffect(() => {
+    if (undoTrigger > 0 && historyStep > 0) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = history[historyStep - 1];
+      setHistoryStep(historyStep - 1);
+      onHistoryChange(historyStep - 1 > 0, historyStep - 1 < history.length - 1);
+    }
+  }, [undoTrigger]);
+
+  useEffect(() => {
+    if (redoTrigger > 0 && historyStep < history.length - 1) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = history[historyStep + 1];
+      setHistoryStep(historyStep + 1);
+      onHistoryChange(historyStep + 1 > 0, historyStep + 1 < history.length - 1);
+    }
+  }, [redoTrigger]);
+
+  const startDrawing = (e) => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    setIsDrawing(true);
+    const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  };
+
+  const draw = (e) => {
+    if (!isDrawing) return;
+    
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    const ctx = canvas.getContext('2d');
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color;
+    
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const stopDrawing = () => {
+    if (isDrawing) {
+      setIsDrawing(false);
+      saveToHistory();
+    }
+  };
+
+  return (
+    <canvas
+      ref={canvasRef}
+      onMouseDown={startDrawing}
+      onMouseMove={draw}
+      onMouseUp={stopDrawing}
+      onMouseLeave={stopDrawing}
+      style={{
+        border: '2px solid #e0e0e0',
+        borderRadius: '8px',
+        cursor: 'crosshair',
+        boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+      }}
+    />
+  );
+};
+
+// Color Palette Component
+const ColorPalette = ({ colors, selectedColor, onColorSelect, onGenerateNew }) => {
+  return (
+    <div style={{ 
+      padding: '20px', 
+      background: '#f8f9fa', 
+      borderRadius: '12px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+    }}>
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center',
+        marginBottom: '15px'
+      }}>
+        <h3 style={{ margin: 0, fontSize: '18px', color: '#333' }}>Color Palette</h3>
+        <button
+          onClick={onGenerateNew}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '8px 16px',
+            background: '#6366f1',
+            color: 'white',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: '500',
+            transition: 'background 0.2s'
+          }}
+          onMouseOver={(e) => e.target.style.background = '#4f46e5'}
+          onMouseOut={(e) => e.target.style.background = '#6366f1'}
+        >
+          <Palette size={16} />
+          Generate
+        </button>
+      </div>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        {colors.map((clr, idx) => (
+          <div
+            key={idx}
+            onClick={() => onColorSelect(clr)}
+            style={{
+              width: '60px',
+              height: '60px',
+              background: clr,
+              borderRadius: '8px',
+              cursor: 'pointer',
+              border: selectedColor === clr ? '4px solid #333' : '2px solid #ddd',
+              transition: 'transform 0.2s, border 0.2s',
+              boxShadow: selectedColor === clr ? '0 4px 12px rgba(0,0,0,0.2)' : '0 2px 4px rgba(0,0,0,0.1)'
+            }}
+            onMouseOver={(e) => e.target.style.transform = 'scale(1.05)'}
+            onMouseOut={(e) => e.target.style.transform = 'scale(1)'}
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// Toolbar Component
+const Toolbar = ({ tool, setTool, brushSize, setBrushSize, onClear, onDownload, canUndo, canRedo, onUndo, onRedo }) => {
+  return (
+    <div style={{ 
+      display: 'flex', 
+      gap: '15px', 
+      alignItems: 'center',
+      padding: '15px',
+      background: '#ffffff',
+      borderRadius: '12px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+      flexWrap: 'wrap'
+    }}>
+      <button
+        onClick={() => setTool('brush')}
+        style={{
+          padding: '10px 20px',
+          background: tool === 'brush' ? '#6366f1' : '#e5e7eb',
+          color: tool === 'brush' ? 'white' : '#333',
+          border: 'none',
+          borderRadius: '6px',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '5px',
+          fontWeight: '500'
+        }}
+      >
+        <Palette size={18} />
+        Brush
+      </button>
+      
+      <button
+        onClick={() => setTool('eraser')}
+        style={{
+          padding: '10px 20px',
+          background: tool === 'eraser' ? '#6366f1' : '#e5e7eb',
+          color: tool === 'eraser' ? 'white' : '#333',
+          border: 'none',
+          borderRadius: '6px',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '5px',
+          fontWeight: '500'
+        }}
+      >
+        <Eraser size={18} />
+        Eraser
+      </button>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <label style={{ fontSize: '14px', fontWeight: '500', color: '#333' }}>Size:</label>
+        <input
+          type="range"
+          min="1"
+          max="50"
+          value={brushSize}
+          onChange={(e) => setBrushSize(Number(e.target.value))}
+          style={{ width: '100px' }}
+        />
+        <span style={{ fontSize: '14px', color: '#666', minWidth: '30px' }}>{brushSize}px</span>
+      </div>
+
+      <div style={{ display: 'flex', gap: '10px', marginLeft: 'auto' }}>
+        <button
+          onClick={onUndo}
+          disabled={!canUndo}
+          style={{
+            padding: '10px',
+            background: canUndo ? '#6366f1' : '#e5e7eb',
+            color: canUndo ? 'white' : '#999',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: canUndo ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center'
+          }}
+        >
+          <Undo size={18} />
+        </button>
+        
+        <button
+          onClick={onRedo}
+          disabled={!canRedo}
+          style={{
+            padding: '10px',
+            background: canRedo ? '#6366f1' : '#e5e7eb',
+            color: canRedo ? 'white' : '#999',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: canRedo ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center'
+          }}
+        >
+          <Redo size={18} />
+        </button>
+
+        <button
+          onClick={onClear}
+          style={{
+            padding: '10px 20px',
+            background: '#ef4444',
+            color: 'white',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            fontWeight: '500'
+          }}
+        >
+          <Trash2 size={18} />
+          Clear
+        </button>
+
+        <button
+          onClick={onDownload}
+          style={{
+            padding: '10px 20px',
+            background: '#10b981',
+            color: 'white',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            fontWeight: '500'
+          }}
+        >
+          <Download size={18} />
+          Download
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// AI Prompt Panel
+const AIPromptPanel = ({ onGenerate, isGenerating }) => {
+  const [prompt, setPrompt] = useState('');
+
+  const handleGenerate = () => {
+    if (prompt.trim()) {
+      onGenerate(prompt);
+    }
+  };
+
+  return (
+    <div style={{
+      padding: '20px',
+      background: '#f0f9ff',
+      borderRadius: '12px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+    }}>
+      <h3 style={{ 
+        margin: '0 0 15px 0', 
+        fontSize: '18px', 
+        color: '#333',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px'
+      }}>
+        <Wand2 size={20} />
+        AI Coloring Book
+      </h3>
+      <p style={{ fontSize: '14px', color: '#666', marginBottom: '15px' }}>
+        Generate an outline to color in! Try: "cute puppy", "space rocket", "flower garden"
+      </p>
+      <div style={{ display: 'flex', gap: '10px' }}>
+        <input
+          type="text"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && handleGenerate()}
+          placeholder="Enter what you want to color..."
+          disabled={isGenerating}
+          style={{
+            flex: 1,
+            padding: '12px',
+            border: '2px solid #ddd',
+            borderRadius: '6px',
+            fontSize: '14px',
+            outline: 'none',
+            transition: 'border 0.2s'
+          }}
+          onFocus={(e) => e.target.style.borderColor = '#6366f1'}
+          onBlur={(e) => e.target.style.borderColor = '#ddd'}
+        />
+        <button
+          onClick={handleGenerate}
+          disabled={isGenerating || !prompt.trim()}
+          style={{
+            padding: '12px 24px',
+            background: isGenerating || !prompt.trim() ? '#cbd5e1' : '#6366f1',
+            color: 'white',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: isGenerating || !prompt.trim() ? 'not-allowed' : 'pointer',
+            fontSize: '14px',
+            fontWeight: '500',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <Wand2 size={18} />
+          {isGenerating ? 'Generating...' : 'Generate'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// Main App
 export default function App() {
-  const [mode, setMode] = useState('draw'); // 'draw' or 'coloringbook'
+  const [mode, setMode] = useState('draw');
   const [colors, setColors] = useState(generateColorScheme());
   const [selectedColor, setSelectedColor] = useState(colors[0]);
   const [tool, setTool] = useState('brush');
@@ -11,7 +447,6 @@ export default function App() {
   const [canRedo, setCanRedo] = useState(false);
   const [aiOutline, setAiOutline] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const canvasRef = useRef(null);
 
   const handleGenerateNewPalette = () => {
     const newColors = generateColorScheme();
@@ -40,7 +475,6 @@ export default function App() {
     setIsGenerating(true);
     
     try {
-      // Create a simple outline using Claude's API
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -61,7 +495,6 @@ export default function App() {
       const data = await response.json();
       const svgText = data.content[0].text.replace(/```svg|```/g, '').trim();
       
-      // Convert SVG to data URL
       const blob = new Blob([svgText], { type: 'image/svg+xml' });
       const url = URL.createObjectURL(blob);
       
@@ -92,7 +525,6 @@ export default function App() {
           AI Color & Pixel Art Studio
         </h1>
 
-        {/* Mode Toggle */}
         <div style={{
           display: 'flex',
           justifyContent: 'center',
@@ -138,7 +570,6 @@ export default function App() {
           gridTemplateColumns: '1fr 300px',
           gap: '20px'
         }}>
-          {/* Left Side - Canvas and Toolbar */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <Toolbar
               tool={tool}
@@ -172,7 +603,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Side - Color Palette and AI Panel */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <ColorPalette
               colors={colors}
