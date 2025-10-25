@@ -1,0 +1,56 @@
+code .gitignore
+```
+
+**Paste this content:**
+```
+node_modules/
+dist/
+.env
+.env.local
+.DS_Store
+coverage/
+report.json
+```
+
+---
+
+## 🎯 SUMMARY: What You Need to Do
+
+| Action | File | What to Do |
+|--------|------|------------|
+| **REPLACE** | `package.json` | Replace entire file with new version |
+| **CREATE** | `vite.config.js` | New file - paste provided code |
+| **CREATE** | `public/index.html` | New file - paste provided code |
+| **CREATE** | `src/index.jsx` | New file - paste provided code |
+| **CREATE** | `src/styles.css` | New file - paste provided code |
+| **CREATE** | `src/App.jsx` | New file - copy from artifact above |
+| **CREATE** | `src/test/setup.js` | New file - paste provided code |
+| **CREATE** | `.env` | New file - paste provided code |
+| **CREATE** | `.gitignore` | New file - paste provided code |
+
+---
+
+## ✅ Final Check: Your Directory Structure Should Look Like This
+```
+003_ai_color_app/
+├── node_modules/           (exists)
+├── public/
+│   └── index.html         (CREATE THIS)
+├── src/
+│   ├── components/        (empty folder)
+│   ├── services/          (empty folder)
+│   ├── test/
+│   │   └── setup.js       (CREATE THIS)
+│   ├── utils/             (empty folder)
+│   ├── App.jsx            (CREATE THIS - copy from artifact)
+│   ├── index.jsx          (CREATE THIS)
+│   └── styles.css         (CREATE THIS)
+├── tests/
+│   ├── integration/       (empty folder)
+│   ├── load/              (empty folder)
+│   └── unit/              (empty folder)
+├── .env                   (CREATE THIS)
+├── .gitignore             (CREATE THIS)
+├── package.json           (REPLACE THIS)
+└── vite.config.js         (CREATE THIS)
+node_modules
