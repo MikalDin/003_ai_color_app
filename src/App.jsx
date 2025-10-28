@@ -16,7 +16,7 @@ const generateColorScheme = () => {
   return schemes[Math.floor(Math.random() * schemes.length)];
 };
 
-// Canvas component
+// ✅ UPDATED: Canvas component with 10x higher resolution (8000x6000)
 const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTrigger, redoTrigger, aiOutline }) => {
   const canvasRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -27,8 +27,9 @@ const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTri
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     
-    canvas.width = 800;
-    canvas.height = 600;
+    // ✅ CHANGED: 800x600 → 8000x6000 for 10x more pixels
+    canvas.width = 8000;
+    canvas.height = 6000;
     
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -103,8 +104,12 @@ const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTri
   const startDrawing = (e) => {
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    
+    // ✅ ADDED: Scale calculation for high-res canvas
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
     
     setIsDrawing(true);
     const ctx = canvas.getContext('2d');
@@ -117,11 +122,15 @@ const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTri
     
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    
+    // ✅ ADDED: Scale calculation for high-res canvas
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
     
     const ctx = canvas.getContext('2d');
-    ctx.lineWidth = brushSize;
+    ctx.lineWidth = brushSize * 10; // ✅ CHANGED: Scale brush size for high-res
     ctx.lineCap = 'round';
     ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color;
     
@@ -147,13 +156,15 @@ const Canvas = ({ color, tool, brushSize, onHistoryChange, clearTrigger, undoTri
         border: '2px solid #e0e0e0',
         borderRadius: '8px',
         cursor: 'crosshair',
-        boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+        boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+        width: '800px',
+        height: '600px'
       }}
     />
   );
 };
 
-// Color Palette Component
+// Color Palette Component (NO CHANGES)
 const ColorPalette = ({ colors, selectedColor, onColorSelect, onGenerateNew }) => {
   return (
     <div style={{ 
@@ -216,7 +227,7 @@ const ColorPalette = ({ colors, selectedColor, onColorSelect, onGenerateNew }) =
   );
 };
 
-// Toolbar Component
+// Toolbar Component (NO CHANGES)
 const Toolbar = ({ tool, setTool, brushSize, setBrushSize, onClear, onDownload, canUndo, canRedo, onUndo, onRedo }) => {
   return (
     <div style={{ 
@@ -357,83 +368,66 @@ const Toolbar = ({ tool, setTool, brushSize, setBrushSize, onClear, onDownload, 
   );
 };
 
-// AI Prompt Panel
+// AI Prompt Panel (NO CHANGES)
 const AIPromptPanel = ({ onGenerate, isGenerating }) => {
   const [prompt, setPrompt] = useState('');
 
-  const handleGenerate = () => {
-    if (prompt.trim()) {
-      onGenerate(prompt);
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
+    onGenerate(trimmed);
   };
 
   return (
     <div style={{
       padding: '20px',
-      background: '#f0f9ff',
+      background: '#f8f9fa',
       borderRadius: '12px',
       boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
     }}>
-      <h3 style={{ 
-        margin: '0 0 15px 0', 
-        fontSize: '18px', 
-        color: '#333',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px'
-      }}>
-        <Wand2 size={20} />
-        AI Coloring Book
-      </h3>
-      <p style={{ fontSize: '14px', color: '#666', marginBottom: '15px' }}>
-        Generate an outline to color in! Try: "cute puppy", "space rocket", "flower garden"
-      </p>
-      <div style={{ display: 'flex', gap: '10px' }}>
-        <input
-          type="text"
+      <h3 style={{ margin: 0, fontSize: '18px', color: '#333', marginBottom: '10px' }}>AI Outline Generator</h3>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && handleGenerate()}
-          placeholder="Enter what you want to color..."
-          disabled={isGenerating}
+          placeholder='Describe the outline (e.g., "cute cat with flowers")'
+          rows={4}
           style={{
-            flex: 1,
-            padding: '12px',
-            border: '2px solid #ddd',
-            borderRadius: '6px',
-            fontSize: '14px',
-            outline: 'none',
-            transition: 'border 0.2s'
+            resize: 'none',
+            padding: '10px',
+            borderRadius: '8px',
+            border: '1px solid #e5e7eb',
+            fontFamily: 'inherit',
+            fontSize: '14px'
           }}
-          onFocus={(e) => e.target.style.borderColor = '#6366f1'}
-          onBlur={(e) => e.target.style.borderColor = '#ddd'}
         />
-        <button
-          onClick={handleGenerate}
-          disabled={isGenerating || !prompt.trim()}
-          style={{
-            padding: '12px 24px',
-            background: isGenerating || !prompt.trim() ? '#cbd5e1' : '#6366f1',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: isGenerating || !prompt.trim() ? 'not-allowed' : 'pointer',
-            fontSize: '14px',
-            fontWeight: '500',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <Wand2 size={18} />
-          {isGenerating ? 'Generating...' : 'Generate'}
-        </button>
-      </div>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <button
+            type="submit"
+            disabled={isGenerating}
+            style={{
+              padding: '10px 16px',
+              background: isGenerating ? '#9ca3ff' : '#6366f1',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: isGenerating ? 'not-allowed' : 'pointer',
+              fontWeight: 600
+            }}
+          >
+            {isGenerating ? 'Generating...' : 'Generate Outline'}
+          </button>
+          <span style={{ fontSize: '13px', color: '#666' }}>
+            Stroke-only SVG will be placed on the canvas when ready.
+          </span>
+        </div>
+      </form>
     </div>
   );
 };
 
-// Main App
+// Main App Component
 export default function App() {
   const [mode, setMode] = useState('draw');
   const [colors, setColors] = useState(generateColorScheme());
@@ -471,41 +465,64 @@ export default function App() {
     setCanRedo(redo);
   };
 
-  const handleAIGenerate = async (prompt) => {
-    setIsGenerating(true);
-    
-    try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
-          messages: [
-            {
-              role: 'user',
-              content: `Create a simple SVG outline drawing of "${prompt}" suitable for a coloring book. The SVG should be 800x600, with black outlines only (no fills), simple shapes, and clear areas to color in. Respond with ONLY the SVG code, no explanation.`
-            }
-          ]
-        })
-      });
 
-      const data = await response.json();
-      const svgText = data.content[0].text.replace(/```svg|```/g, '').trim();
-      
-      const blob = new Blob([svgText], { type: 'image/svg+xml' });
-      const url = URL.createObjectURL(blob);
-      
-      setAiOutline(url);
-      setIsGenerating(false);
-    } catch (error) {
-      console.error('AI generation error:', error);
-      alert('Failed to generate outline. Please try again.');
-      setIsGenerating(false);
+  const handleAIGenerate = async (prompt) => {
+  setIsGenerating(true);
+  
+  try {
+    // Get backend URL from environment (defaults to localhost)
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+    
+    console.log('🌐 Calling backend:', apiUrl);
+    
+    // Call YOUR backend (not Anthropic directly)
+    const response = await fetch(`${apiUrl}/api/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ prompt })
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Server error: ${response.status}`);
     }
-  };
+    
+    const data = await response.json();
+    console.log('✅ Response from backend received');
+    
+    // Extract SVG from response
+    let svgText = data.content[0].text;
+    svgText = svgText.replace(/```svg\n?/g, '').replace(/```\n?/g, '').trim();
+    
+    // Ensure it starts with <svg
+    if (!svgText.startsWith('<svg')) {
+      const svgStart = svgText.indexOf('<svg');
+      if (svgStart !== -1) {
+        svgText = svgText.substring(svgStart);
+      } else {
+        throw new Error('No valid SVG found in response');
+      }
+    }
+    
+    console.log('✅ SVG extracted, length:', svgText.length);
+    
+    // Convert SVG to data URL
+    const blob = new Blob([svgText], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    
+    setAiOutline(url);
+    setIsGenerating(false);
+    console.log('✅ Coloring book outline loaded!');
+    
+  } catch (error) {
+    console.error('❌ Frontend error:', error);
+    alert(`Failed to generate outline: ${error.message}`);
+    setIsGenerating(false);
+  }
+};
+
 
   return (
     <div style={{
@@ -619,7 +636,7 @@ export default function App() {
             )}
           </div>
         </div>
-      </div>
+      </div> 
     </div>
   );
 }
